@@ -1,3 +1,4 @@
+import { createOpenBotAdapter } from "./openbot-client.ts";
 import { randomUUID } from "node:crypto";
 import { localDateTime } from "../../../packages/domain/src/date-time.ts";
 import type {
@@ -353,17 +354,36 @@ export class WorkspaceService {
           status: this.config.workerUrl && this.config.workerToken ? "connected" : "unconfigured",
           capabilities: ["Persistent sessions", "PDF downloads"],
         },
-        {
-          id: "openbot",
-          name: "OpenBot",
-          status: "unconfigured",
-          capabilities: ["Integration adapter available"],
-        },
+        await (async () => {
+          if (!this.config.openbotEnabled) {
+            return {
+              id: "openbot",
+              name: "OpenBot",
+              status: "unconfigured" as const,
+              capabilities: ["Integration adapter available"],
+            };
+          }
+          const probe = await createOpenBotAdapter(this.config).probe();
+          return probe.state === "authenticated"
+            ? {
+                id: "openbot",
+                name: "OpenBot",
+                account: `${this.config.openbotAgentId ?? "personal-assistant"} (${probe.userId})`,
+                status: "connected" as const,
+                capabilities: ["Intelligence runtime", "OS sandbox & shell", "Workspace files"],
+              }
+            : {
+                id: "openbot",
+                name: "OpenBot",
+                status: "error" as const,
+                capabilities: [probe.state === "unavailable" ? probe.reason : probe.state],
+              };
+        })(),
       ],
       runtime: {
         provider: this.config.agentBackend === "sample" ? "sample" : "model",
         configured: agentConfigured(this.config),
-        openbotConfigured: false,
+        openbotConfigured: Boolean(this.config.openbotEnabled && this.config.openbotInstallToken),
         richThreads: true,
       },
     };

@@ -1381,6 +1381,23 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                 Refresh connections
               </Button>
             </View>
+          ) : w.runtime.openbotConfigured ? (
+            <View style={{ gap: 14 }}>
+              <Text style={s.text}>
+                Connected to your live self-hosted OpenBot backend.
+              </Text>
+              <Text style={s.muted}>
+                Bot computer: {w.connections.find((c) => c.id === "openbot")?.account ?? "personal-assistant"}.
+                Shell commands and workspace file actions route through OpenBot’s policy-checked gateway.
+              </Text>
+              <Button
+                small
+                icon={ArrowDownToLine}
+                onPress={() => void refresh().catch((e) => setError(String(e)))}
+              >
+                Refresh connection
+              </Button>
+            </View>
           ) : (
             <View style={{ gap: 14 }}>
               <Text style={s.text}>

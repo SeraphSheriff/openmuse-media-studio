@@ -57,11 +57,16 @@ export interface Config {
   computerProvider?: ComputerProvider;
   computerE2bTemplate?: string;
   e2bApiKey?: string;
+  openbotEnabled?: boolean;
+  openbotBaseUrl?: string;
+  openbotRuntimePath?: string;
+  openbotAgentId?: string;
+  openbotInstallToken?: string;
   allowedOrigins: string[];
   trustProxy?: boolean;
 }
 
-export type ComputerProvider = "docker" | "e2b-desktop";
+export type ComputerProvider = "docker" | "e2b-desktop" | "openbot";
 
 /** Pinned so live rankings do not shift when TypeSafe moves the `jev-latest` alias. */
 export const defaultJevModel = "jev-1.13.0";
@@ -118,8 +123,8 @@ export function readConfig(): Config {
   if (jevMode === "live" && !typesafeApiKey)
     throw new Error("JEV_MODE=live requires a nonblank TYPESAFE_API_KEY");
   const computerProvider = process.env.COMPUTER_PROVIDER?.trim() || "docker";
-  if (computerProvider !== "docker" && computerProvider !== "e2b-desktop")
-    throw new Error("COMPUTER_PROVIDER must be docker or e2b-desktop");
+  if (computerProvider !== "docker" && computerProvider !== "e2b-desktop" && computerProvider !== "openbot")
+    throw new Error("COMPUTER_PROVIDER must be docker, e2b-desktop, or openbot");
   const e2bApiKey = process.env.E2B_API_KEY?.trim();
   if (process.env.COMPUTER_ENABLED === "true" && computerProvider === "e2b-desktop") {
     if (!e2bApiKey)
@@ -164,6 +169,11 @@ export function readConfig(): Config {
     computerProvider,
     computerE2bTemplate: process.env.COMPUTER_E2B_TEMPLATE?.trim() || "desktop",
     e2bApiKey,
+    openbotEnabled: process.env.OPENBOT_ENABLED === "true",
+    openbotBaseUrl: process.env.OPENBOT_BASE_URL?.trim() || "http://127.0.0.1:3001",
+    openbotRuntimePath: process.env.OPENBOT_RUNTIME_PATH?.trim() || "/api/copilotkit",
+    openbotAgentId: process.env.OPENBOT_AGENT_ID?.trim() || "personal-assistant",
+    openbotInstallToken: process.env.OPENBOT_INSTALL_TOKEN?.trim(),
     allowedOrigins: (
       process.env.ALLOWED_ORIGINS ?? "http://localhost:8081,http://127.0.0.1:8081"
     ).split(","),

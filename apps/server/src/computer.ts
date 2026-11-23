@@ -13,6 +13,7 @@ import {
   type ComputerBackend,
   DesktopComputerBackend,
   DockerComputer,
+  OpenBotComputerBackend,
 } from "./computer-backend.ts";
 import {
   describeDesktopAction,
@@ -214,9 +215,12 @@ export class ComputerService {
       ? new E2BDesktopComputer(config)
       : undefined,
   ) {
-    this.backend = desktop
-      ? new DesktopComputerBackend(config, desktop)
-      : new DockerComputer(config, docker);
+    this.backend =
+      config.computerProvider === "openbot"
+        ? new OpenBotComputerBackend(config)
+        : desktop
+          ? new DesktopComputerBackend(config, desktop)
+          : new DockerComputer(config, docker);
   }
   // Receipts are kept per provider, so Docker history never shows up on the desktop.
   private get receipts() {

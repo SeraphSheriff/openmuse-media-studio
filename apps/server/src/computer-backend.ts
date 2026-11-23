@@ -1,3 +1,4 @@
+import { createOpenBotAdapter, createOpenBotTransport } from "./openbot-client.ts";
 import { z } from "zod";
 import {
   type ComputerState,
@@ -368,6 +369,87 @@ export class DesktopComputerBackend implements ComputerBackend {
           },
         ),
       stop: () => this.stop(owner),
+    };
+  }
+}
+
+export class OpenBotComputerBackend implements ComputerBackend {
+  readonly provider = "openbot" as const;
+  readonly receipts = "computer-openbot-commands";
+  readonly network = "enabled" as const;
+  constructor(private readonly config: Config) {}
+  private botId() {
+    return this.config.openbotAgentId?.trim() || "personal-assistant";
+  }
+  private basePath() {
+    return `/api/v2/organizations/default/computers/${encodeURIComponent(this.botId())}`;
+  }
+  private transport() {
+    const t = createOpenBotTransport(this.config);
+    if (!t) throw new AppError("OpenBot transport missing OPENBOT_INSTALL_TOKEN.", 503);
+    return t;
+  }
+  async state(_owner: string): Promise<ComputerState> {
+    const res = await this.transport().request(`${this.basePath()}/exec`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command: "true", timeoutMs: 5000 }),
+    });
+    return res.ok ? "running" : "stopped";
+  }
+  async start(_owner: string): Promise<void> {
+    await this.state(_owner);
+  }
+  async stop(_owner: string): Promise<void> {}
+  async running(_owner: string): Promise<ComputerSession> {
+    const base = this.basePath();
+    const transport = this.transport();
+    return {
+      exec: async (command, cwd, signal) => {
+        const res = await transport.request(`${base}/exec`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ command: `mkdir -p ${JSON.stringify(cwd)} && cd ${JSON.stringify(cwd)} && ${command}`, timeoutMs: 35000 }),
+          signal,
+        });
+        const data = (await res.json().catch(() => ({}))) as any;
+        if (!res.ok) {
+          return { stdout: "", stderr: data.detail ?? data.error ?? `OpenBot exec failed (${res.status})`, exitCode: 1, timedOut: false, interrupted: false, truncated: false };
+        }
+        return { stdout: data.stdout ?? "", stderr: data.stderr ?? "", exitCode: data.exitCode ?? 0, timedOut: Boolean(data.timedOut), interrupted: false, truncated: false };
+      },
+      file: async (input, _seconds, maxOutputBytes) => {
+        const req = JSON.parse(input) as { operation: string; path: string; text?: string };
+        if (req.operation === "list") {
+          const res = await transport.request(`${base}/files/list`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: req.path }),
+          });
+          const body = await res.text();
+          return { stdout: body.slice(0, maxOutputBytes), stderr: "", exitCode: res.ok ? 0 : 1, timedOut: false, interrupted: false, truncated: body.length > maxOutputBytes };
+        }
+        if (req.operation === "read") {
+          const res = await transport.request(`${base}/files/read`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: req.path }),
+          });
+          const data = (await res.json().catch(() => ({}))) as any;
+          const out = JSON.stringify({ text: data.contents ?? data.content ?? "" });
+          return { stdout: out.slice(0, maxOutputBytes), stderr: "", exitCode: res.ok ? 0 : 1, timedOut: false, interrupted: false, truncated: out.length > maxOutputBytes };
+        }
+        if (req.operation === "write") {
+          const res = await transport.request(`${base}/files/write`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: req.path, contents: req.text ?? "" }),
+          });
+          return { stdout: JSON.stringify({ ok: res.ok }), stderr: "", exitCode: res.ok ? 0 : 1, timedOut: false, interrupted: false, truncated: false };
+        }
+        return { stdout: JSON.stringify({ ok: true }), stderr: "", exitCode: 0, timedOut: false, interrupted: false, truncated: false };
+      },
+      stop: async () => {},
     };
   }
 }

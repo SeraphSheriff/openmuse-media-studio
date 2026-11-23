@@ -756,6 +756,7 @@ export function ChatScreen({
   async function stop() {
     queue.pause();
     try {
+      (agent as { abortRun?: () => void }).abortRun?.();
       await copilotkit.stopAgent({ agent });
     } catch (e) {
       setError(`Could not stop response: ${e instanceof Error ? e.message : String(e)}`);
@@ -764,6 +765,12 @@ export function ChatScreen({
   function send() {
     const text = draft.trim();
     if (!text || !isReady || !loaded) return;
+    if (replying && /^stop$/i.test(text)) {
+      setDraft("");
+      setInputHeight(44);
+      void stop();
+      return;
+    }
     // A new submission can continue after Stop; held follow-ups still need explicit resume.
     if (!busy && !agent.isRunning && !saveError && !queue.getSnapshot().pending.length)
       queue.resume();

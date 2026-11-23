@@ -5,6 +5,49 @@ cd "$SCRIPT_DIR" || exit 1
 export CPK_INTELLIGENCE_API_KEY="${CPK_INTELLIGENCE_API_KEY:-local-studio-mode}"
 AGENT_NAME="${OPENMUSE_AGENT_NAME:-OpenMuse Studio}"
 COMFY_PATH="${COMFYUI_DIR:-$HOME/ComfyUI}"
+OPENBOT_PATH="${OPENBOT_DIR:-$HOME/OpenBot}"
+
+clean_stale_openbot_server() {
+  local cid status net_id
+  cid="$(cd "$OPENBOT_PATH" && docker compose --profile openbot ps -aq server 2>/dev/null | head -n 1)"
+  [ -z "$cid" ] && return 0
+
+  status="$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null)"
+  net_id="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.NetworkID}}{{end}}' "$cid" 2>/dev/null)"
+
+  if [ "$status" != "running" ] || { [ -n "$net_id" ] && ! docker network inspect "$net_id" >/dev/null 2>&1; }; then
+    echo "  [Cleanup] Removing stale OpenBot server container ($status)..."
+    (cd "$OPENBOT_PATH" && docker compose --profile openbot rm -sf server >/dev/null 2>&1 || true)
+  fi
+}
+
+check_openbot_image_update() {
+  local tag local_digest remote_digest
+  tag="$(sed -n 's/^OPENBOT_BACKEND_TAG=//p' "$OPENBOT_PATH/backend-images.env" 2>/dev/null | tail -1)"
+  tag="${tag:-main}"
+  local_digest="$(docker image inspect "ghcr.io/copilotkit/openbot:${tag}" --format '{{index .RepoDigests 0}}' 2>/dev/null | cut -d@ -f2)"
+  [ -z "$local_digest" ] && return 0
+
+  remote_digest="$(
+    timeout 4 bash -c '
+      tok=$(curl -fsSL "https://ghcr.io" | sed -n "s/.*\"token\":\"\([^\"]*\)\".*/\1/p")
+      [ -n "$tok" ] && curl -fsSIL -H "Authorization: Bearer $tok" -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" "https://ghcr.io'"$tag"'" | tr -d "\r" | awk -F": " "tolower(\$1)==\"docker-content-digest\"{print \$2; exit}"
+    ' 2>/dev/null
+  )"
+
+  if [ -n "$remote_digest" ] && [ "$local_digest" != "$remote_digest" ]; then
+    echo "  [Notice] OpenBot image update available on ghcr.io ($tag): local ${local_digest:0:19}... != remote ${remote_digest:0:19}..."
+    echo "           Run: (cd \"$OPENBOT_PATH\" && git pull && bash scripts/start.sh) to update."
+  elif [ -n "$remote_digest" ]; then
+    echo "  [OK] OpenBot image ($tag) is up to date."
+  fi
+}
+
+if [ -f "$OPENBOT_PATH/scripts/start.sh" ]; then
+  clean_stale_openbot_server
+  check_openbot_image_update
+  env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM="$TERM" IMAGE_PULL_POLICY=never bash "$OPENBOT_PATH/scripts/start.sh"
+fi
 
 setsid pnpm dev </dev/null > api.log 2>&1 &
 sleep 1
@@ -15,4 +58,4 @@ if [ -d "$COMFY_PATH" ]; then
   cd "$COMFY_PATH" && setsid ./venv/bin/python main.py --listen 127.0.0.1 --port 8188 --enable-manager --reserve-vram 5.5 --cache-none --disable-pinned-memory </dev/null > comfy.log 2>&1 &
 fi
 disown -a 2>/dev/null || true
-echo "$AGENT_NAME + ComfyUI started: OpenMuse (:8081), ComfyUI (:8188)"
+echo "$AGENT_NAME + OpenBot + ComfyUI started: OpenMuse (:8081), OpenBot (:3010), ComfyUI (:8188)"
