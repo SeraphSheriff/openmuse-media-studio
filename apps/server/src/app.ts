@@ -1,3 +1,4 @@
+import { abortActiveRuns } from "./engine/conversation.ts";
 import { getVideoProgress } from "./comfy-video.ts";
 import { ensureLocalModelReady, readModelSettings, writeModelSettings } from "./model-settings.ts";
 import { cleanupPromptHistory, deletePromptHistory, readPromptHistory } from "./prompt-history.ts";
@@ -208,6 +209,10 @@ export async function createApp(
   });
   app.route("/api/agent", agentRoutes(agent));
   app.route("/api/computer", computerRoutes(computer, files));
+  app.post("/api/chat/stop", (c) => {
+    abortActiveRuns();
+    return c.json({ ok: true });
+  });
   app.get("/api/calendars", async (c) => c.json(await workspace.calendars(c.get("owner"))));
   app.get("/api/calendar/events", async (c) => {
     const query = z

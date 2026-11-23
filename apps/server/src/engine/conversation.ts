@@ -33,6 +33,10 @@ function clipCalendarText(text: string, limit: number) {
   return text.length > limit && /[\uD800-\uDBFF]$/.test(clipped) ? clipped.slice(0, -1) : clipped;
 }
 
+const activeRunAborts = new Set<() => void>();
+export function abortActiveRuns() {
+  for (const cancel of [...activeRunAborts]) cancel();
+}
 export class ConversationAgent extends AbstractAgent {
   constructor(
     private readonly config: Config,
@@ -481,7 +485,7 @@ export class ConversationAgent extends AbstractAgent {
       new Observable((subscriber) => {
         const trimmedMessages = (() => {
           if (!activeBaseUrl) return input.messages;
-          const maxChars = 60_000;
+          const maxChars = 24_000;
           const sys = input.messages.filter((m) => m.role === "system");
           const nonSys = input.messages.filter((m) => m.role !== "system");
           let used = sys.reduce((acc, m) => acc + JSON.stringify(m).length, 0);
@@ -504,11 +508,14 @@ export class ConversationAgent extends AbstractAgent {
             tools: input.tools.filter((t) => t.name === "open_workspace"),
           })
           .subscribe(subscriber);
-        return () => {
+        const cancel = () => {
+          activeRunAborts.delete(cancel);
           browserAbort.abort();
           agent.abortRun();
           subscription.unsubscribe();
         };
+        activeRunAborts.add(cancel);
+        return cancel;
       }),
       jev,
       input,

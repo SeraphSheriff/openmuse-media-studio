@@ -755,7 +755,10 @@ export function ChatScreen({
   }, [copilotkit, agentId, queue]);
   async function stop() {
     queue.pause();
+    runLock.current = false;
+    setBusy(false);
     try {
+      void api.request("/api/chat/stop", { method: "POST" }).catch(() => {});
       (agent as { abortRun?: () => void }).abortRun?.();
       await copilotkit.stopAgent({ agent });
     } catch (e) {
