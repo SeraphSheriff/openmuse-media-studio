@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import type { Duplex } from "node:stream";
@@ -42,7 +42,10 @@ export class TerminalManager {
       }));
   }
 
-  create(owner: string, opts?: { label?: string; cwd?: string; cols?: number; rows?: number }): TerminalInfo {
+  create(
+    owner: string,
+    opts?: { label?: string; cwd?: string; cols?: number; rows?: number },
+  ): TerminalInfo {
     const id = randomUUID();
     const shell = process.env.SHELL || (process.platform === "win32" ? "powershell.exe" : "bash");
     const cwd = opts?.cwd && existsSync(opts.cwd) ? opts.cwd : os.homedir();
@@ -57,7 +60,11 @@ export class TerminalManager {
     });
 
     if (opts?.cwd && existsSync(opts.cwd) && opts.cwd !== os.homedir()) {
-      setTimeout(() => { try { proc.write(`cd ${JSON.stringify(opts.cwd)} && clear\r`); } catch {} }, 120);
+      setTimeout(() => {
+        try {
+          proc.write(`cd ${JSON.stringify(opts.cwd)} && clear\r`);
+        } catch {}
+      }, 120);
     }
     const session: TerminalSession = {
       id,

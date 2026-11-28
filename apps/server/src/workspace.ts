@@ -1,4 +1,3 @@
-import { createOpenBotAdapter } from "./openbot-client.ts";
 import { randomUUID } from "node:crypto";
 import { localDateTime } from "../../../packages/domain/src/date-time.ts";
 import type {
@@ -20,6 +19,7 @@ import type { Store } from "./db.ts";
 import { AppError } from "./errors.ts";
 import type { Files } from "./files.ts";
 import type { GoogleAuth } from "./google-auth.ts";
+import { createOpenBotAdapter } from "./openbot-client.ts";
 
 export class WorkspaceService {
   private seeding = new Map<string, Promise<void>>();

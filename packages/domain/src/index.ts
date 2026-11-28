@@ -14,7 +14,8 @@ export type Section =
   | "goals"
   | "apps"
   | "help"
-  | "terminals" | "lifeos";
+  | "terminals"
+  | "lifeos";
 export interface Mail {
   id: string;
   threadId: string;

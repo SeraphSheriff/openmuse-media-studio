@@ -123,7 +123,11 @@ export function readConfig(): Config {
   if (jevMode === "live" && !typesafeApiKey)
     throw new Error("JEV_MODE=live requires a nonblank TYPESAFE_API_KEY");
   const computerProvider = process.env.COMPUTER_PROVIDER?.trim() || "docker";
-  if (computerProvider !== "docker" && computerProvider !== "e2b-desktop" && computerProvider !== "openbot")
+  if (
+    computerProvider !== "docker" &&
+    computerProvider !== "e2b-desktop" &&
+    computerProvider !== "openbot"
+  )
     throw new Error("COMPUTER_PROVIDER must be docker, e2b-desktop, or openbot");
   const e2bApiKey = process.env.E2B_API_KEY?.trim();
   if (process.env.COMPUTER_ENABLED === "true" && computerProvider === "e2b-desktop") {

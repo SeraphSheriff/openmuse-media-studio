@@ -1,4 +1,3 @@
-import { recordLifeOsStatvs, startMediaStatvsWatcher } from "../lifeos-statvs.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -31,6 +30,7 @@ import type { Config } from "../config.ts";
 import type { Store } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Files } from "../files.ts";
+import { recordLifeOsStatvs, startMediaStatvsWatcher } from "../lifeos-statvs.ts";
 import { backgroundFailure } from "../log.ts";
 import { SearchService } from "../search.ts";
 import type { WorkspaceService } from "../workspace.ts";
@@ -397,7 +397,12 @@ export class AgentService {
       createdAt: date(),
     };
     await this.db.insertIfAbsent(owner, "goals", goal);
-    recordLifeOsStatvs({ kind: "goal_created", title: goal.title, ref: goal.id, data: { category: goal.category } });
+    recordLifeOsStatvs({
+      kind: "goal_created",
+      title: goal.title,
+      ref: goal.id,
+      data: { category: goal.category },
+    });
     return (await this.db.get<Goal>(owner, "goals", goal.id)) ?? goal;
   }
   async updateGoal(
@@ -407,7 +412,8 @@ export class AgentService {
   ) {
     const saved = await this.db.compareAndSwap<Goal>(owner, "goals", id, {}, patch);
     if (!saved) throw new AppError("Goal not found", 404);
-    if (patch.status === "completed") recordLifeOsStatvs({ kind: "goal_completed", title: saved.title, ref: saved.id });
+    if (patch.status === "completed")
+      recordLifeOsStatvs({ kind: "goal_completed", title: saved.title, ref: saved.id });
     if (patch.status === "paused")
       for (const task of await this.db.listByGoalId<AgentTask>(owner, "tasks", id))
         if (!terminal.has(task.status) && task.status !== "paused")
@@ -419,7 +425,11 @@ export class AgentService {
     if (!saved) throw new AppError("Goal or milestone not found", 404);
     if (done) {
       const ms = saved.milestones.find((m) => m.id === milestoneId);
-      recordLifeOsStatvs({ kind: "milestone_done", title: ms ? `${saved.title}: ${ms.title}` : saved.title, ref: `${goalId}:${milestoneId}` });
+      recordLifeOsStatvs({
+        kind: "milestone_done",
+        title: ms ? `${saved.title}: ${ms.title}` : saved.title,
+        ref: `${goalId}:${milestoneId}`,
+      });
     }
     return saved;
   }
@@ -752,7 +762,13 @@ export class AgentService {
   }
   async notify(owner: string, title: string, body: string, taskId?: string, key?: string) {
     startMediaStatvsWatcher();
-    if (title !== "Task needs attention") recordLifeOsStatvs({ kind: "task_completed", title, ref: taskId ?? key, data: { body: body.slice(0, 240) } });
+    if (title !== "Task needs attention")
+      recordLifeOsStatvs({
+        kind: "task_completed",
+        title,
+        ref: taskId ?? key,
+        data: { body: body.slice(0, 240) },
+      });
     const id = key ? hash(key) : randomUUID();
     if (await this.db.get(owner, "dismissed-notifications", id)) return;
     if (taskId && (await this.db.get(owner, "dismissed-notifications", `task:${taskId}`))) return;

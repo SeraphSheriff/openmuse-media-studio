@@ -1,12 +1,12 @@
-import { startMediaStatvsWatcher } from "./lifeos-statvs.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
-import { TerminalManager } from "./terminal-manager.ts";
-import { abortActiveRuns } from "./engine/conversation.ts";
 import { getVideoProgress } from "./comfy-video.ts";
+import { abortActiveRuns } from "./engine/conversation.ts";
+import { startMediaStatvsWatcher } from "./lifeos-statvs.ts";
 import { ensureLocalModelReady, readModelSettings, writeModelSettings } from "./model-settings.ts";
 import { cleanupPromptHistory, deletePromptHistory, readPromptHistory } from "./prompt-history.ts";
+import { TerminalManager } from "./terminal-manager.ts";
 import {
   detectSettingConflicts,
   readVideoSettings,
@@ -862,7 +862,6 @@ export async function createApp(
       await rm(wavPath, { force: true }).catch(() => {});
     }
   });
-  
 
   const LIFEOS_FILES: Record<string, string> = {
     telos: join(os.homedir(), ".claude/USER/TELOS/TELOS.md"),
@@ -878,9 +877,19 @@ export async function createApp(
     }
     const mirror = join(os.homedir(), ".claude/USER/STATVS/oms-events.jsonl");
     const events = existsSync(mirror)
-      ? readFileSync(mirror, "utf8").trim().split("\n").filter(Boolean).slice(-40).reverse().map((line) => {
-          try { return JSON.parse(line); } catch { return { ts: "", kind: "raw", title: line }; }
-        })
+      ? readFileSync(mirror, "utf8")
+          .trim()
+          .split("\n")
+          .filter(Boolean)
+          .slice(-40)
+          .reverse()
+          .map((line) => {
+            try {
+              return JSON.parse(line);
+            } catch {
+              return { ts: "", kind: "raw", title: line };
+            }
+          })
       : [];
     return c.json({ files, events });
   });

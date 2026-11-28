@@ -6,7 +6,10 @@ const HOME = os.homedir();
 const IDENTITY_PATH = join(HOME, ".claude/USER/DIGITAL_ASSISTANT/DA_IDENTITY.md");
 const TELOS_PATH = join(HOME, ".claude/USER/TELOS/TELOS.md");
 const PROJECTS_PATH = join(HOME, ".claude/USER/PROJECTS.md");
-const SYSTEM_PROMPT_PATH = join(HOME, ".claude/skills/LifeOS/install/LIFEOS/LIFEOS_SYSTEM_PROMPT.md");
+const SYSTEM_PROMPT_PATH = join(
+  HOME,
+  ".claude/skills/LifeOS/install/LIFEOS/LIFEOS_SYSTEM_PROMPT.md",
+);
 
 let cachedKey = "";
 let cachedPrompt = "";
@@ -14,7 +17,10 @@ let cachedPrompt = "";
 const readSafe = (p: string) => (existsSync(p) ? readFileSync(p, "utf8").trim() : "");
 const mtimeOf = (p: string) => (existsSync(p) ? statSync(p).mtimeMs : 0);
 
-export function getLifeOsSystemSuffix(opts: { isLocalModel: boolean; isMediaCommand: boolean }): string {
+export function getLifeOsSystemSuffix(opts: {
+  isLocalModel: boolean;
+  isMediaCommand: boolean;
+}): string {
   if (opts.isMediaCommand) return "";
   const key = `${opts.isLocalModel ? "local" : "cloud"}:${mtimeOf(IDENTITY_PATH)}:${mtimeOf(TELOS_PATH)}:${mtimeOf(PROJECTS_PATH)}:${mtimeOf(SYSTEM_PROMPT_PATH)}`;
   if (key === cachedKey) return cachedPrompt;
@@ -23,7 +29,11 @@ export function getLifeOsSystemSuffix(opts: { isLocalModel: boolean; isMediaComm
   const telos = readSafe(TELOS_PATH);
   const projects = readSafe(PROJECTS_PATH);
   const sysPrompt = readSafe(SYSTEM_PROMPT_PATH);
-  if (!telos && !sysPrompt && !identity) { cachedKey = key; cachedPrompt = ""; return ""; }
+  if (!telos && !sysPrompt && !identity) {
+    cachedKey = key;
+    cachedPrompt = "";
+    return "";
+  }
 
   const identitySlice = identity.slice(0, opts.isLocalModel ? 1200 : 2500);
   const coreRules = sysPrompt ? sysPrompt.slice(0, opts.isLocalModel ? 1500 : 3800) : "";
@@ -39,6 +49,8 @@ export function getLifeOsSystemSuffix(opts: { isLocalModel: boolean; isMediaComm
     telosSlice ? `\n[Principal TELOS]\n${telosSlice}` : "",
     projectsSlice ? `\n[Active Projects]\n${projectsSlice}` : "",
     "=== END LIFEOS CONTEXT ===",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   return cachedPrompt;
 }

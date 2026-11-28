@@ -39,7 +39,9 @@ import { ChatScreen, WorkspaceTools } from "./src/chat";
 import { ComputerEntry } from "./src/computer";
 import { ComputerDraftProvider } from "./src/computer-drafts";
 import { Details } from "./src/details";
+import { LifeOsInspector } from "./src/LifeOsInspector";
 import { BrowserScreen, CalendarScreen, FilesScreen, MailScreen } from "./src/screens";
+import { TerminalHub } from "./src/TerminalHub";
 import { useThemeMode } from "./src/theme";
 import { ThreadsProvider, ThreadsSheet, useMuseThread } from "./src/threads";
 import {
@@ -54,9 +56,6 @@ import {
   Sheet,
   s,
 } from "./src/ui";
-// @ts-expect-error platform-specific .web/.native module
-import { TerminalHub } from "./src/TerminalHub";
-import { LifeOsInspector } from "./src/LifeOsInspector";
 import { VideoSettingsModal } from "./src/VideoSettingsModal";
 import { type Detail, useWorkspace, WorkspaceContext } from "./src/workspace";
 
@@ -2024,9 +2023,9 @@ function WorkspaceShell({
                     ? TerminalHub
                     : section === "lifeos"
                       ? LifeOsInspector
-                    : section === "help"
-                      ? HelpScreen
-                    : AppsScreen;
+                      : section === "help"
+                        ? HelpScreen
+                        : AppsScreen;
   const utility = ["mail", "calendar", "browser", "files"].includes(section);
   return (
     <>
@@ -2038,7 +2037,14 @@ function WorkspaceShell({
             <MediaGalleryDock api={api} viewportWidth={width} />
           </>
         )}
-        <View style={{ flex: 1, width: "100%", maxWidth: section === "terminals" || section === "lifeos" ? 1280 : 760, alignSelf: "center" }}>
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: section === "terminals" || section === "lifeos" ? 1280 : 760,
+            alignSelf: "center",
+          }}
+        >
           <View
             style={{
               height: desktop ? 146 : 122,

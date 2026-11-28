@@ -1,4 +1,3 @@
-import { createOpenBotAdapter, createOpenBotTransport } from "./openbot-client.ts";
 import { z } from "zod";
 import {
   type ComputerState,
@@ -9,6 +8,7 @@ import {
 import { desktopCommand, type E2BDesktopComputer } from "./computer-e2b-desktop.ts";
 import type { ComputerProvider, Config } from "./config.ts";
 import { AppError } from "./errors.ts";
+import { createOpenBotTransport } from "./openbot-client.ts";
 
 export interface ComputerSession {
   exec(command: string, cwd: string, signal?: AbortSignal): Promise<DockerResult>;
@@ -409,14 +409,31 @@ export class OpenBotComputerBackend implements ComputerBackend {
         const res = await transport.request(`${base}/exec`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ command: `mkdir -p ${JSON.stringify(cwd)} && cd ${JSON.stringify(cwd)} && ${command}`, timeoutMs: 35000 }),
+          body: JSON.stringify({
+            command: `mkdir -p ${JSON.stringify(cwd)} && cd ${JSON.stringify(cwd)} && ${command}`,
+            timeoutMs: 35000,
+          }),
           signal,
         });
         const data = (await res.json().catch(() => ({}))) as any;
         if (!res.ok) {
-          return { stdout: "", stderr: data.detail ?? data.error ?? `OpenBot exec failed (${res.status})`, exitCode: 1, timedOut: false, interrupted: false, truncated: false };
+          return {
+            stdout: "",
+            stderr: data.detail ?? data.error ?? `OpenBot exec failed (${res.status})`,
+            exitCode: 1,
+            timedOut: false,
+            interrupted: false,
+            truncated: false,
+          };
         }
-        return { stdout: data.stdout ?? "", stderr: data.stderr ?? "", exitCode: data.exitCode ?? 0, timedOut: Boolean(data.timedOut), interrupted: false, truncated: false };
+        return {
+          stdout: data.stdout ?? "",
+          stderr: data.stderr ?? "",
+          exitCode: data.exitCode ?? 0,
+          timedOut: Boolean(data.timedOut),
+          interrupted: false,
+          truncated: false,
+        };
       },
       file: async (input, _seconds, maxOutputBytes) => {
         const req = JSON.parse(input) as { operation: string; path: string; text?: string };
@@ -427,7 +444,14 @@ export class OpenBotComputerBackend implements ComputerBackend {
             body: JSON.stringify({ path: req.path }),
           });
           const body = await res.text();
-          return { stdout: body.slice(0, maxOutputBytes), stderr: "", exitCode: res.ok ? 0 : 1, timedOut: false, interrupted: false, truncated: body.length > maxOutputBytes };
+          return {
+            stdout: body.slice(0, maxOutputBytes),
+            stderr: "",
+            exitCode: res.ok ? 0 : 1,
+            timedOut: false,
+            interrupted: false,
+            truncated: body.length > maxOutputBytes,
+          };
         }
         if (req.operation === "read") {
           const res = await transport.request(`${base}/files/read`, {
@@ -437,7 +461,14 @@ export class OpenBotComputerBackend implements ComputerBackend {
           });
           const data = (await res.json().catch(() => ({}))) as any;
           const out = JSON.stringify({ text: data.contents ?? data.content ?? "" });
-          return { stdout: out.slice(0, maxOutputBytes), stderr: "", exitCode: res.ok ? 0 : 1, timedOut: false, interrupted: false, truncated: out.length > maxOutputBytes };
+          return {
+            stdout: out.slice(0, maxOutputBytes),
+            stderr: "",
+            exitCode: res.ok ? 0 : 1,
+            timedOut: false,
+            interrupted: false,
+            truncated: out.length > maxOutputBytes,
+          };
         }
         if (req.operation === "write") {
           const res = await transport.request(`${base}/files/write`, {
@@ -445,9 +476,23 @@ export class OpenBotComputerBackend implements ComputerBackend {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: req.path, contents: req.text ?? "" }),
           });
-          return { stdout: JSON.stringify({ ok: res.ok }), stderr: "", exitCode: res.ok ? 0 : 1, timedOut: false, interrupted: false, truncated: false };
+          return {
+            stdout: JSON.stringify({ ok: res.ok }),
+            stderr: "",
+            exitCode: res.ok ? 0 : 1,
+            timedOut: false,
+            interrupted: false,
+            truncated: false,
+          };
         }
-        return { stdout: JSON.stringify({ ok: true }), stderr: "", exitCode: 0, timedOut: false, interrupted: false, truncated: false };
+        return {
+          stdout: JSON.stringify({ ok: true }),
+          stderr: "",
+          exitCode: 0,
+          timedOut: false,
+          interrupted: false,
+          truncated: false,
+        };
       },
       stop: async () => {},
     };
