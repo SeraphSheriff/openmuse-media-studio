@@ -1,24 +1,8 @@
+import "./config.ts";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
-import { getVideoProgress } from "./comfy-video.ts";
-import { abortActiveRuns } from "./engine/conversation.ts";
-import { startMediaStatvsWatcher } from "./lifeos-statvs.ts";
-import { ensureLocalModelReady, readModelSettings, writeModelSettings } from "./model-settings.ts";
-import { cleanupPromptHistory, deletePromptHistory, readPromptHistory } from "./prompt-history.ts";
-import { TerminalManager } from "./terminal-manager.ts";
-import {
-  detectSettingConflicts,
-  readVideoSettings,
-  resetVideoSettings,
-  STUDIO_SCHEMA,
-  saveUserVideoDefaults,
-  scanComfyInventory,
-  verifyComfyInventory,
-  writeVideoSettings,
-} from "./video-settings.ts";
-import "./config.ts";
-import { randomUUID } from "node:crypto";
 import { MessageSchema } from "@ag-ui/core";
 import { CopilotKitIntelligence } from "@copilotkit/runtime/v2";
 import { Hono } from "hono";
@@ -34,16 +18,32 @@ import { ActionService } from "./actions.ts";
 import { agentConfigured, makeRuntime } from "./agent.ts";
 import { createAuth } from "./auth.ts";
 import { BrowserService } from "./browser.ts";
+import { getVideoProgress } from "./comfy-video.ts";
 import { ComputerService, type DockerRunner, resolveComputerDeployment } from "./computer.ts";
 import { computerRoutes } from "./computer-routes.ts";
 import { assertApiDeploymentConfig, type Config } from "./config.ts";
 import type { Store } from "./db.ts";
+import { abortActiveRuns } from "./engine/conversation.ts";
 import { agentRoutes } from "./engine/routes.ts";
 import { AgentService } from "./engine/service.ts";
 import { AppError } from "./errors.ts";
 import { Files } from "./files.ts";
 import { GoogleAuth } from "./google-auth.ts";
+import { startMediaStatvsWatcher } from "./lifeos-statvs.ts";
+import { ensureLocalModelReady, readModelSettings, writeModelSettings } from "./model-settings.ts";
+import { cleanupPromptHistory, deletePromptHistory, readPromptHistory } from "./prompt-history.ts";
 import { rateLimit } from "./rate-limit.ts";
+import { TerminalManager } from "./terminal-manager.ts";
+import {
+  detectSettingConflicts,
+  readVideoSettings,
+  resetVideoSettings,
+  STUDIO_SCHEMA,
+  saveUserVideoDefaults,
+  scanComfyInventory,
+  verifyComfyInventory,
+  writeVideoSettings,
+} from "./video-settings.ts";
 import { WorkspaceService } from "./workspace.ts";
 
 export async function createApp(
