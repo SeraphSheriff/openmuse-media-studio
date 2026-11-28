@@ -31,6 +31,14 @@ Local-first AI media production workstation combining a symmetric 3-column studi
 | **`Verify & Sync Filesystem`** | Live `realpath`-safe recursive disk scan + `.safetensors` header inspector | Tags components (`[FLUX]`, `[Z-Image]`, `[LTX-2.3]`, `[SDXL]`) and flags conflicts with 1-click Auto-Fix. |
 | **`LLM & Presets` + Dirty Guard** | Dedicated LLM/preset tab, live header pill sync, deep-diff unsaved guard | Switches `Qwen3 8B`/`14B`/`Gemini` cleanly and warns before discarding unsaved edits. |
 
+## Multi-Pane Terminal Hub & LifeOS Inspector
+
+| Surface / Module | Key Controls & Architecture |
+| :--- | :--- |
+| **Terminal Hub (`Terminals`)** | Multi-pane `node-pty` + `xterm.js` workspace over WebSocket (`/ws/terminals`) with `1x`, `2x`, `4x`, and `All` grid tiling, **Broadcast: ON/OFF** keystroke mirroring across all active panes, custom `+ Folder` directory bookmarks, and exact target `cwd` spawning. |
+| **LifeOS Inspector (`LifeOS`)** | Live markdown editor for `~/.claude/USER/TELOS/TELOS.md`, `DA_IDENTITY.md`, and `PROJECTS.md` (`/api/lifeos`) with instant **Save & Sync** directly into Muse's runtime system prompt. |
+| **STATVS Work Stream** | Real-time append-only telemetry feed (`~/.claude/USER/STATVS/oms-events.jsonl` + hash-chained LifeOS `STATVS` ledger) auto-logging `GOAL_CREATED`, `MILESTONE_DONE`, `TASK_COMPLETED`, and boot-armed `MEDIA_RENDERED` events from `generated/`. |
+
 ## ComfyUI Model Directories & Custom Storage
 
 Custom Windows (`A:\AI_Models`) or Linux (`/mnt/a/AI_Models`) storage roots configured in **Models & Components** are automatically symlinked (`custom_0`, `custom_1`, ...) into `~/ComfyUI/models/` with loop protection:
