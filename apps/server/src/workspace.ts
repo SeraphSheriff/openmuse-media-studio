@@ -375,7 +375,7 @@ export class WorkspaceService {
             : {
                 id: "openbot",
                 name: "OpenBot",
-                status: "error" as const,
+                status: "disconnected" as const,
                 capabilities: [probe.state === "unavailable" ? probe.reason : probe.state],
               };
         })(),

@@ -11,6 +11,7 @@ import {
   PanelsTopLeft,
   Shapes,
   SquareCheck,
+  TerminalSquare,
   X,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +54,9 @@ import {
   Sheet,
   s,
 } from "./src/ui";
+// @ts-expect-error platform-specific .web/.native module
+import { TerminalHub } from "./src/TerminalHub";
+import { LifeOsInspector } from "./src/LifeOsInspector";
 import { VideoSettingsModal } from "./src/VideoSettingsModal";
 import { type Detail, useWorkspace, WorkspaceContext } from "./src/workspace";
 
@@ -62,9 +66,12 @@ const nav: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "ideas", label: "Ideas", icon: Lightbulb },
   { id: "goals", label: "Goals", icon: SquareCheck },
   { id: "apps", label: "Apps", icon: Shapes },
+  { id: "terminals", label: "Terminals", icon: TerminalSquare },
+  { id: "lifeos", label: "LifeOS", icon: Shapes },
   { id: "help", label: "Help", icon: CircleHelp },
 ];
 const titles: Partial<Record<Section, { title: string; subtitle: string }>> = {
+  lifeos: { title: "LifeOS", subtitle: "TELOS, DA Identity, Projects and live STATVS ledger." },
   activity: { title: "Activity", subtitle: "Plans, progress, decisions and results." },
   ideas: { title: "Ideas", subtitle: "Useful next steps, grounded in your world." },
   goals: {
@@ -74,6 +81,10 @@ const titles: Partial<Record<Section, { title: string; subtitle: string }>> = {
   apps: {
     title: "Apps",
     subtitle: "Connections, capabilities and what your agent remembers.",
+  },
+  terminals: {
+    title: "Terminal Hub",
+    subtitle: "Persistent multi-session shells for LifeOS, Thunderbird porting, and local logs.",
   },
   help: {
     title: "Studio Help & Prompts",
@@ -2009,8 +2020,12 @@ function WorkspaceShell({
                 ? IdeasScreen
                 : section === "goals"
                   ? GoalsScreen
-                  : section === "help"
-                    ? HelpScreen
+                  : section === "terminals"
+                    ? TerminalHub
+                    : section === "lifeos"
+                      ? LifeOsInspector
+                    : section === "help"
+                      ? HelpScreen
                     : AppsScreen;
   const utility = ["mail", "calendar", "browser", "files"].includes(section);
   return (
@@ -2023,7 +2038,7 @@ function WorkspaceShell({
             <MediaGalleryDock api={api} viewportWidth={width} />
           </>
         )}
-        <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>
+        <View style={{ flex: 1, width: "100%", maxWidth: section === "terminals" || section === "lifeos" ? 1280 : 760, alignSelf: "center" }}>
           <View
             style={{
               height: desktop ? 146 : 122,

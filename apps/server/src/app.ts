@@ -1,3 +1,8 @@
+import { startMediaStatvsWatcher } from "./lifeos-statvs.ts";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+import { TerminalManager } from "./terminal-manager.ts";
 import { abortActiveRuns } from "./engine/conversation.ts";
 import { getVideoProgress } from "./comfy-video.ts";
 import { ensureLocalModelReady, readModelSettings, writeModelSettings } from "./model-settings.ts";
@@ -60,6 +65,7 @@ export async function createApp(
     connection: (owner) => workspace.connection(owner),
   });
   const browser = new BrowserService(db, config, auth, files);
+  const terminals = new TerminalManager();
   const computer = new ComputerService(db, config, options.docker);
   const agent = new AgentService(db, config, workspace, files, actions, browser, computer);
   const intelligence =
@@ -856,8 +862,66 @@ export async function createApp(
       await rm(wavPath, { force: true }).catch(() => {});
     }
   });
+  
+
+  const LIFEOS_FILES: Record<string, string> = {
+    telos: join(os.homedir(), ".claude/USER/TELOS/TELOS.md"),
+    identity: join(os.homedir(), ".claude/USER/DIGITAL_ASSISTANT/DA_IDENTITY.md"),
+    projects: join(os.homedir(), ".claude/USER/PROJECTS.md"),
+  };
+  startMediaStatvsWatcher();
+  app.get("/api/lifeos", async (c) => {
+    await auth.owner(c.req.header("authorization"));
+    const files: Record<string, string> = {};
+    for (const [k, p] of Object.entries(LIFEOS_FILES)) {
+      files[k] = existsSync(p) ? readFileSync(p, "utf8") : "";
+    }
+    const mirror = join(os.homedir(), ".claude/USER/STATVS/oms-events.jsonl");
+    const events = existsSync(mirror)
+      ? readFileSync(mirror, "utf8").trim().split("\n").filter(Boolean).slice(-40).reverse().map((line) => {
+          try { return JSON.parse(line); } catch { return { ts: "", kind: "raw", title: line }; }
+        })
+      : [];
+    return c.json({ files, events });
+  });
+  app.put("/api/lifeos", async (c) => {
+    await auth.owner(c.req.header("authorization"));
+    const body = (await c.req.json().catch(() => ({}))) as { file?: string; content?: string };
+    const target = body.file ? LIFEOS_FILES[body.file] : undefined;
+    if (!target || typeof body.content !== "string") throw new AppError("Invalid LifeOS file", 400);
+    mkdirSync(join(target, ".."), { recursive: true });
+    writeFileSync(target, body.content, "utf8");
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/terminals", async (c) => {
+    const owner = await auth.owner(c.req.header("authorization"));
+    return c.json({ terminals: terminals.list(owner) });
+  });
+  app.post("/api/terminals", async (c) => {
+    const owner = await auth.owner(c.req.header("authorization"));
+    const body = (await c.req.json().catch(() => ({}))) as {
+      label?: string;
+      cwd?: string;
+      cols?: number;
+      rows?: number;
+    };
+    return c.json({ terminal: terminals.create(owner, body) }, 201);
+  });
+  app.patch("/api/terminals/:id", async (c) => {
+    const owner = await auth.owner(c.req.header("authorization"));
+    const body = (await c.req.json().catch(() => ({}))) as { label?: string };
+    const updated = terminals.rename(owner, c.req.param("id"), body.label ?? "");
+    if (!updated) throw new AppError("Terminal not found", 404);
+    return c.json({ terminal: updated });
+  });
+  app.delete("/api/terminals/:id", async (c) => {
+    const owner = await auth.owner(c.req.header("authorization"));
+    if (!terminals.kill(owner, c.req.param("id"))) throw new AppError("Terminal not found", 404);
+    return c.json({ ok: true });
+  });
   app.get("/", (c) =>
     c.json({ name: "OpenMuse", app: "http://localhost:8081", health: "/api/health" }),
   );
-  return { app, auth, files, actions, workspace, agent, computer };
+  return { app, auth, files, actions, workspace, agent, computer, terminals };
 }

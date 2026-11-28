@@ -1,3 +1,4 @@
+import { recordLifeOsStatvs, startMediaStatvsWatcher } from "../lifeos-statvs.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -384,6 +385,7 @@ export class AgentService {
     return next;
   }
   async createGoal(owner: string, raw: unknown, id?: string) {
+    startMediaStatvsWatcher();
     const input = goalInputSchema.parse(raw);
     const goal: Goal = {
       id: id ?? randomUUID(),
@@ -395,6 +397,7 @@ export class AgentService {
       createdAt: date(),
     };
     await this.db.insertIfAbsent(owner, "goals", goal);
+    recordLifeOsStatvs({ kind: "goal_created", title: goal.title, ref: goal.id, data: { category: goal.category } });
     return (await this.db.get<Goal>(owner, "goals", goal.id)) ?? goal;
   }
   async updateGoal(
@@ -404,6 +407,7 @@ export class AgentService {
   ) {
     const saved = await this.db.compareAndSwap<Goal>(owner, "goals", id, {}, patch);
     if (!saved) throw new AppError("Goal not found", 404);
+    if (patch.status === "completed") recordLifeOsStatvs({ kind: "goal_completed", title: saved.title, ref: saved.id });
     if (patch.status === "paused")
       for (const task of await this.db.listByGoalId<AgentTask>(owner, "tasks", id))
         if (!terminal.has(task.status) && task.status !== "paused")
@@ -413,6 +417,10 @@ export class AgentService {
   async setMilestoneDone(owner: string, goalId: string, milestoneId: string, done: boolean) {
     const saved = await this.db.setMilestoneDone<Goal>(owner, goalId, milestoneId, done);
     if (!saved) throw new AppError("Goal or milestone not found", 404);
+    if (done) {
+      const ms = saved.milestones.find((m) => m.id === milestoneId);
+      recordLifeOsStatvs({ kind: "milestone_done", title: ms ? `${saved.title}: ${ms.title}` : saved.title, ref: `${goalId}:${milestoneId}` });
+    }
     return saved;
   }
   async createMonitor(owner: string, raw: unknown, idempotencyKey?: string) {
@@ -743,6 +751,8 @@ export class AgentService {
     return this.db.get<Idea>(owner, "ideas", id);
   }
   async notify(owner: string, title: string, body: string, taskId?: string, key?: string) {
+    startMediaStatvsWatcher();
+    if (title !== "Task needs attention") recordLifeOsStatvs({ kind: "task_completed", title, ref: taskId ?? key, data: { body: body.slice(0, 240) } });
     const id = key ? hash(key) : randomUUID();
     if (await this.db.get(owner, "dismissed-notifications", id)) return;
     if (taskId && (await this.db.get(owner, "dismissed-notifications", `task:${taskId}`))) return;
