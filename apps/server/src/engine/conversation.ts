@@ -424,19 +424,24 @@ export class ConversationAgent extends AbstractAgent {
     let cfgMaxSteps = 16;
     let activeModel = this.config.model ?? "openai/unconfigured";
     let activeBaseUrl: string | undefined;
-    try {
-      const raw = JSON.parse(
-        readFileSync(resolvePath(process.cwd(), "model-settings.json"), "utf8"),
-      );
-      if (typeof raw?.maxSteps === "number") cfgMaxSteps = raw.maxSteps;
-      if (raw?.mode === "q4") {
-        activeModel = raw.q4Model || "openai/Qwen3-8B-abliterated-q4_k_m";
-        activeBaseUrl = raw.q4BaseUrl || ["http://", "127.0.0.1:8080/v1"].join("");
-      } else if (raw?.mode === "q5") {
-        activeModel = raw.q5Model || "openai/qwen3-14b-abliterated-Q4_K_M";
-        activeBaseUrl = raw.q5BaseUrl || ["http://", "127.0.0.1:8080/v1"].join("");
-      }
-    } catch {}
+    const isTest =
+      process.env.NODE_ENV === "test" ||
+      process.execArgv.includes("--test") ||
+      process.argv.some((a) => a.endsWith(".test.ts"));
+    if (!isTest)
+      try {
+        const raw = JSON.parse(
+          readFileSync(resolvePath(process.cwd(), "model-settings.json"), "utf8"),
+        );
+        if (typeof raw?.maxSteps === "number") cfgMaxSteps = raw.maxSteps;
+        if (raw?.mode === "q4") {
+          activeModel = raw.q4Model || "openai/Qwen3-8B-abliterated-q4_k_m";
+          activeBaseUrl = raw.q4BaseUrl || ["http://", "127.0.0.1:8080/v1"].join("");
+        } else if (raw?.mode === "q5") {
+          activeModel = raw.q5Model || "openai/qwen3-14b-abliterated-Q4_K_M";
+          activeBaseUrl = raw.q5BaseUrl || ["http://", "127.0.0.1:8080/v1"].join("");
+        }
+      } catch {}
     const isMediaCommand =
       /^(generate|create|make|render|draw|paint|edit|change|replace|remove|erase|animate|extend|restyle|modify|convert|crop|resize|loop|clone|add|mux)\b/i.test(
         trimmedPrompt,

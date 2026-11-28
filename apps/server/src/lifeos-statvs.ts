@@ -70,10 +70,16 @@ export function recordLifeOsStatvs(evt: {
 
 let watcherStarted = false;
 export function startMediaStatvsWatcher(): void {
+  if (
+    process.env.NODE_ENV === "test" ||
+    process.execArgv.includes("--test") ||
+    process.argv.some((a) => a.endsWith(".test.ts"))
+  )
+    return;
   if (watcherStarted || !existsSync(GEN_DIR)) return;
   watcherStarted = true;
   try {
-    watch(GEN_DIR, (_eventType, filename) => {
+    const watcher = watch(GEN_DIR, (_eventType, filename) => {
       if (!filename) return;
       const ext = extname(filename).toLowerCase();
       if (!MEDIA_EXTS.has(ext)) return;
@@ -87,5 +93,6 @@ export function startMediaStatvsWatcher(): void {
         });
       }, 600);
     });
+    watcher.unref();
   } catch {}
 }
