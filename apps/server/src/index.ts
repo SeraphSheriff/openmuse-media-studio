@@ -9,12 +9,16 @@ const db = await createStore({
   databaseUrl: config.databaseUrl,
 });
 await db.recoverInterruptedActions();
-const { app, agent } = await createApp(db, config);
+const { app, auth, agent, terminals } = await createApp(db, config);
 if (config.taskWorkerEnabled) agent.start();
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>
   console.log(`OpenMuse ${config.mode} API ready at ${config.publicUrl}`),
 );
+server.on("upgrade", (req, socket, head) => {
+  void terminals.handleUpgrade(req, socket, head, auth);
+});
 const shutdown = () => {
+  terminals.disposeAll();
   server.close(() => {
     void agent
       .stop()

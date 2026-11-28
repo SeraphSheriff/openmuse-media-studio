@@ -4,6 +4,7 @@ packages:
 allowBuilds:
   esbuild: true
   '@biomejs/biome': true
+  node-pty: true
   '@scarf/scarf': false
   '@google/genai': false
   protobufjs: false
